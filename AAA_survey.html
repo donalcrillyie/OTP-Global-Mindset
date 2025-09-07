@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Multinational Teamwork Survey</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<style>
+  :root { --gap: 16px; --radius: 10px; }
+  body { font-family: system-ui,-apple-system,Segoe UI,Roboto,Inter,Arial,sans-serif; margin: 24px; line-height: 1.45; }
+  h1 { margin: 0 0 6px 0; }
+  .muted { color:#555; margin:0 0 24px 0; }
+  .card { border:1px solid #ddd; border-radius:var(--radius); padding:20px; margin-bottom:var(--gap); }
+  .question { margin-bottom:18px; }
+  .likert { display:flex; gap:10px; flex-wrap:wrap; margin-top:8px; }
+  .likert label { border:1px solid #ccc; padding:6px 10px; border-radius:8px; cursor:pointer; }
+  .likert input { margin-right:6px; }
+  button { padding:10px 16px; border-radius:10px; border:1px solid #222; background:#111; color:#fff; cursor:pointer; }
+  button.secondary { background:#fff; color:#111; }
+  .row { display:flex; gap:var(--gap); flex-wrap:wrap; }
+  .col { flex:1 1 320px; }
+  .hidden { display:none; }
+  .results p { margin:6px 0; }
+  .copybox { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+             background:#fafafa; border:1px dashed #bbb; padding:10px; border-radius:8px; }
+</style>
+</head>
+<body>
+  <h1>Working in Multinational Teams</h1>
+  <p class="muted">Please rate each statement based on your recent experience.</p>
+
+  <div class="card" id="survey">
+    <form id="form"></form>
+    <div class="row">
+      <div class="col"><button type="button" id="submitBtn">Submit</button></div>
+    </div>
+  </div>
+
+  <div class="card hidden" id="results">
+    <h2>Your Collaboration Profile</h2>
+    <div class="results">
+      <p id="rA"></p>
+      <p id="rD"></p>
+      <p id="rG"></p>
+    </div>
+    <hr style="margin:16px 0;">
+    <div class="row">
+      <div class="col">
+        <p><strong>Share (optional):</strong> If your facilitator is pooling anonymous results, click the button below and paste the token into their dashboard.</p>
+        <div class="copybox" id="tokenBox"></div>
+      </div>
+      <div class="col" style="align-self:end;">
+        <button type="button" class="secondary" id="copyBtn">Copy token</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+const questions = [
+  // ——— Arbitrage (A) ———
+  { text: "In my team, cultural differences are treated as assets we can draw upon.", dim: "A", reverse: false },
+  { text: "We tend to overlook the unique strengths that come from cultural variety.", dim: "A", reverse: true },
+  { text: "Members contribute different perspectives that improve our decisions.", dim: "A", reverse: false },
+
+  // ——— Adaptation (D) ———
+  { text: "Our team flexibly adjusts how we work to fit different cultural contexts.", dim: "D", reverse: false },
+  { text: "We insist on one way of working regardless of cultural differences.", dim: "D", reverse: true },
+  { text: "When collaborating across regions, we alter our practices to suit the situation.", dim: "D", reverse: false },
+
+  // ——— Aggregation (G) ———
+  { text: "We use shared systems and practices to create consistency across our team.", dim: "G", reverse: false },
+  { text: "Everyone works only according to local habits, without common standards.", dim: "G", reverse: true },
+  { text: "Common frameworks and tools help us coordinate smoothly.", dim: "G", reverse: false }
+];
+
+const form = document.getElementById("form");
+
+// Build items
+questions.forEach((q, i) => {
+  const wrap = document.createElement("div");
+  wrap.className = "question";
+  const idBase = `q${i}`;
+  wrap.innerHTML = `
+    <div><strong>${i+1}.</strong> ${q.text}</div>
+    <div class="likert">
+      ${[1,2,3,4,5].map(v => `
+        <label><input type="radio" name="${idBase}" value="${v}">${["Strongly disagree","Disagree","Neutral","Agree","Strongly agree"][v-1]}</label>
+      `).join('')}
+    </div>
+  `;
+  form.appendChild(wrap);
+});
+
+function compute() {
+  const sums = { A:0, D:0, G:0 }, counts = { A:0, D:0, G:0 };
+  for (let i=0;i<questions.length;i++){
+    const q = questions[i];
+    const sel = document.querySelector(`input[name="q${i}"]:checked`);
+    if(!sel){ alert("Please answer all questions."); return null; }
+    let score = parseInt(sel.value,10);
+    if (q.reverse) score = 6 - score; // reverse-coded
+    sums[q.dim] += score; counts[q.dim]++;
+  }
+  return {
+    A: +(sums.A / counts.A).toFixed(2),
+    D: +(sums.D / counts.D).toFixed(2),
+    G: +(sums.G / counts.G).toFixed(2)
+  };
+}
+
+document.getElementById("submitBtn").addEventListener("click", () => {
+  const res = compute(); if(!res) return;
+  // Show
+  document.getElementById("rA").textContent = `Arbitrage (leveraging differences): ${res.A} / 5`;
+  document.getElementById("rD").textContent = `Adaptation (adjusting to contexts): ${res.D} / 5`;
+  document.getElementById("rG").textContent = `Aggregation (shared systems & practices): ${res.G} / 5`;
+
+  // Simple token = three comma-separated numbers
+  const token = `${res.A},${res.D},${res.G}`;
+  const box = document.getElementById("tokenBox");
+  box.textContent = token;
+
+  document.getElementById("survey").classList.add("hidden");
+  document.getElementById("results").classList.remove("hidden");
+  window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" });
+});
+
+document.getElementById("copyBtn").addEventListener("click", () => {
+  const txt = document.getElementById("tokenBox").textContent.trim();
+  navigator.clipboard.writeText(txt).then(() => {
+    const btn = document.getElementById("copyBtn");
+    const old = btn.textContent;
+    btn.textContent = "Copied!";
+    setTimeout(()=>btn.textContent=old, 1200);
+  });
+});
+</script>
+</body>
+</html>
